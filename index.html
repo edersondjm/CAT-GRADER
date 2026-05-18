@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>CAT Inclinômetro - Alta Precisão 51 LEDs</title>
+    <style>
+        :root {
+            --cat-yellow: #FFCD00;
+            --cat-black: #111111;
+            --cat-dark-gray: #1e1e1e;
+            --cat-light-gray: #333333;
+            --cat-text: #FFFFFF;
+            --led-off: #161616;
+            --led-green: #00ff00;
+            --led-blue: #0088ff;  
+            --led-red: #ff3333;   
+            --led-orange: #ffa500;
+            --disabled-gray: #444444;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Impact', 'Arial Black', sans-serif;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100vh;
+            overflow: hidden;
+            background-color: var(--cat-black);
+        }
+
+        body {
+            color: var(--cat-text);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 5px;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        .panel {
+            background-color: var(--cat-dark-gray);
+            border: 4px solid var(--cat-light-gray);
+            border-radius: 12px;
+            padding: 10px 12px;
+            width: 100%;
+            max-width: 480px;
+            height: 100%;
+            max-height: 98vh; 
+            box-shadow: 0 10px 30px rgba(0,0,0,0.7);
+            border-top: 6px solid var(--cat-yellow);
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            gap: 6px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 2px solid var(--cat-light-gray);
+            padding-bottom: 4px;
+            flex-shrink: 0;
+        }
+
+        .logo {
+            background-color: var(--cat-yellow);
+            color: #000;
+            padding: 2px 12px;
+            font-size: 1.2rem;
+            font-weight: 900;
+            letter-spacing: -1px;
+        }
+
+        .model {
+            font-size: 0.75rem;
+            color: var(--cat-yellow);
+            letter-spacing: 1px;
+        }
+
+        .gauge-box {
+            background-color: #050505;
+            border: 2px solid var(--cat-light-gray);
+            border-radius: 6px;
+            padding: 6px 10px;
+            text-align: center;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.8);
+            position: relative;
+            cursor: pointer;
+            transition: all 0.1s ease;
+        }
+
+        #card-pitch {
+            flex-shrink: 0;
+        }
+
+        .gauge-label {
+            font-size: 0.65rem;
+            color: var(--cat-yellow);
+            text-transform: uppercase;
+            margin-bottom: 2px;
+            letter-spacing: 0.5px;
+        }
+
+        .gauge-target-tag {
+            font-size: 0.6rem;
+            color: #ffaa00;
+            font-weight: bold;
+        }
+
+        .gauge-value {
+            font-size: 1.4rem;
+            color: #00ff00;
+            font-family: 'Courier New', Courier, monospace;
+            font-weight: bold;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            width: 100%;
+        }
+
+        .blade-unified-container {
+            flex-shrink: 0;
+        }
+
+        .blade-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            width: 100%;
+            margin-top: 2px;
+            position: relative;
+        }
+
+        .blade-side {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        /* CONTAINER HORIZONTAL - ADAPTADO PARA RECEBER LEDS MAIS FINOS */
+        .led-blade-bar-container {
+            width: 100%;
+            height: 12px;
+            background-color: #020202;
+            border: 1px solid #222;
+            border-radius: 3px;
+            display: flex;
+            gap: 1px; /* Espaço mínimo entre os micro LEDs */
+            padding: 1px;
+            margin: 6px auto 0 auto;
+        }
+
+        .led-segment {
+            flex: 1;
+            height: 100%;
+            background-color: var(--led-off);
+            border-radius: 0.5px;
+        }
+
+        .level-visual {
+            background: radial-gradient(circle, #1a1a1a 0%, #050505 100%);
+            border: 4px solid #2d2d2d;
+            flex: 1; 
+            min-height: 140px; 
+            border-radius: 6px;
+            position: relative;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.9);
+        }
+
+        .crosshair-h {
+            position: absolute;
+            width: 100%; 
+            height: 3px;
+            background: var(--led-green);
+            top: 50%;
+            left: 0;
+            transform: translateY(-50%);
+            z-index: 1;
+        }
+
+        .machine-container {
+            width: 220px; 
+            height: 110px;
+            position: absolute;
+            z-index: 2;
+            top: calc(50% - 96.25px); 
+            left: calc(50% - 110px);
+            transform-origin: center 87.5%; 
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .machine-svg {
+            width: 100%;
+            height: 100%;
+            fill: var(--cat-yellow);
+            filter: drop-shadow(0px 4px 5px rgba(0,0,0,0.6));
+        }
+
+        /* CONTAINER VERTICAL - ADAPTADO PARA RECEBER 51 LEDS MICRO */
+        .vertical-bar-wrapper {
+            position: absolute;
+            right: 0;
+            top: 0;
+            bottom: 0;
+            width: 12px; 
+            background-color: #020202;
+            border-left: 2px solid #2d2d2d;
+            display: flex;
+            flex-direction: column; 
+            gap: 1px;
+            padding: 1px 0;
+            z-index: 10;
+        }
+
+        .led-vertical-segment {
+            width: 100%;
+            flex: 1;
+            background-color: var(--led-off);
+        }
+
+        .calibration-actions {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            flex-shrink: 0;
+        }
+
+        .btn-row {
+            display: flex;
+            gap: 6px;
+            width: 100%;
+        }
+
+        .btn-action {
+            flex: 1;
+            padding: 10px; 
+            font-weight: bold;
+            font-size: 0.72rem;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            text-transform: uppercase;
+            transition: background-color 0.1s, transform 0.05s;
+        }
+
+        .btn-action:active {
+            transform: scale(0.97);
+        }
+
+        .btn-calibrate { background-color: var(--cat-yellow); color: var(--cat-black); }
+        .btn-target { background-color: #0088ff; color: #fff; }
+        .btn-target-left { background-color: #e67e22; color: #fff; }
+        .btn-target-right { background-color: #d35400; color: #fff; }
+        .btn-reset { background-color: #444; color: #fff; }
+
+        .btn-permission {
+            background-color: #007bff; color: white; border: none; padding: 10px;
+            font-weight: bold; border-radius: 5px; cursor: pointer;
+            display: none; width: 100%; text-transform: uppercase; font-size: 0.75rem;
+            text-align: center; flex-shrink: 0;
+        }
+
+        .gauge-box.disabled {
+            background-color: #151515;
+            opacity: 0.25;
+            border-color: #222;
+        }
+        
+        .level-visual.disabled-layer .vertical-bar-wrapper {
+            opacity: 0.15;
+        }
+    </style>
+</head>
+<body id="body-app">
+
+    <div class="panel">
+        <div class="header">
+            <div class="logo">CAT</div>
+            <div class="model">ASSISTENTE DE NIVELAMENTO</div>
+        </div>
+
+        <button class="btn-permission" id="ask-permit">Ativar Sensores do Dispositivo</button>
+
+        <div class="top-container">
+            <div class="gauge-box" id="card-pitch">
+                <div class="gauge-label">Avanço / Rampa Central</div>
+                <div class="gauge-value" id="box-pitch">0%</div>
+                <div class="gauge-target-tag" id="target-tag-pitch">Alvo: 0% Nivelado</div>
+            </div>
+        </div>
+
+        <div class="blade-unified-container">
+            <div class="gauge-box" id="card-blade-unified">
+                <div class="gauge-label">Controle Lateral da Lâmina</div>
+                
+                <div class="blade-row">
+                    <div class="blade-side left">
+                        <div class="gauge-target-tag" id="target-tag-left">Alvo: 0%</div>
+                        <div class="gauge-value" id="box-left">0%</div>
+                    </div>
+                    
+                    <div class="blade-side right">
+                        <div class="gauge-target-tag" id="target-tag-right">Alvo: 0%</div>
+                        <div class="gauge-value" id="box-right">0%</div>
+                    </div>
+                </div>
+
+                <div class="led-blade-bar-container" id="led-blade-container"></div>
+            </div>
+        </div>
+
+        <div class="level-visual" id="panel-visual">
+            <div class="crosshair-h" id="ground-line"></div>
+            
+            <div class="machine-container" id="machine">
+                <svg id="machine-svg-element" class="machine-svg" viewBox="0 0 160 80">
+                    <path d="M 50,20 L 55,40 L 65,40 L 60,20 Z" fill="#444" />
+                    <path d="M 110,20 L 105,40 L 95,40 L 100,20 Z" fill="#444" />
+                    <rect x="50" y="15" width="60" height="6" fill="#222" />
+                    <path d="M 10,40 L 150,40 L 145,65 L 15,65 Z" />
+                    <rect x="12" y="65" width="136" height="5" fill="#555" />
+                    <circle cx="25" cy="67.5" r="1" fill="#000"/>
+                    <circle cx="50" cy="67.5" r="1" fill="#000"/>
+                    <circle cx="75" cy="67.5" r="1" fill="#000"/>
+                    <circle cx="100" cy="67.5" r="1" fill="#000"/>
+                    <circle cx="125" cy="67.5" r="1" fill="#000"/>
+                </svg>
+            </div>
+
+            <div class="vertical-bar-wrapper" id="v-led-container"></div>
+        </div>
+
+        <div class="calibration-actions">
+            <div class="btn-row">
+                <button class="btn-action btn-target-left" id="btn-set-target-left">Alvo Canto Esq.</button>
+                <button class="btn-action btn-target-right" id="btn-set-target-right">Alvo Canto Dir.</button>
+            </div>
+            <div class="btn-row">
+                <button class="btn-action btn-target" id="btn-set-target-pitch">Digitar Rampa Central</button>
+            </div>
+            <div class="btn-row">
+                <button class="btn-action btn-calibrate" id="btn-calibrate">Definir Zero</button>
+                <button class="btn-action btn-reset" id="btn-reset">Resetar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const machine = document.getElementById('machine');
+        const machineSvgElement = document.getElementById('machine-svg-element');
+        const boxLeft = document.getElementById('box-left');
+        const boxRight = document.getElementById('box-right');
+        const boxPitch = document.getElementById('box-pitch');
+        const targetTagLeft = document.getElementById('target-tag-left');
+        const targetTagRight = document.getElementById('target-tag-right');
+        const targetTagPitch = document.getElementById('target-tag-pitch');
+        const groundLine = document.getElementById('ground-line');
+        const panelVisual = document.getElementById('panel-visual');
+
+        const cardPitch = document.getElementById('card-pitch');
+        const cardBladeUnified = document.getElementById('card-blade-unified');
+        const ledBladeContainer = document.getElementById('led-blade-container');
+        const vLedContainer = document.getElementById('v-led-container');
+        
+        const permitBtn = document.getElementById('ask-permit');
+        const btnCalibrate = document.getElementById('btn-calibrate');
+        const btnReset = document.getElementById('btn-reset');
+        const btnSetTargetPitch = document.getElementById('btn-set-target-pitch');
+        const btnSetTargetLeft = document.getElementById('btn-set-target-left');
+        const btnSetTargetRight = document.getElementById('btn-set-target-right');
+
+        let rawRoll = 0, rawPitch = 0;
+        let offsetRoll = 0, offsetPitch = 0;
+        let targetRoll = 0, targetPitch = 0;
+        let smoothedRoll = 0, smoothedPitch = 0;
+        
+        let targetPitchPercentage = 0;
+        let targetPitchDegrees = 0;
+
+        let targetLeftPercentage = 0;
+        let targetRightPercentage = 0;
+
+        let lateralEnabled = true;
+        let rampaEnabled = true;
+
+        const LATERAL_FILTER = 0.008; 
+        const PITCH_FILTER = 0.04; 
+        
+        let hasPlayedBeepLeft = false;
+        let hasPlayedBeepRight = false;
+        let hasPlayedBeepAllLevel = false; 
+        let audioCtx = null;
+
+        // INCREMENTADO PARA 51 LEDs DE ALTA PRECISÃO
+        const TOTAL_LEDS = 51; 
+        const CENTER_INDEX = 25; // O LED de nível exato fica no centro (0 a 50)
+
+        function createLedSegments(container, isVertical = false) {
+            container.innerHTML = '';
+            for (let i = 0; i < TOTAL_LEDS; i++) {
+                let div = document.createElement('div');
+                div.className = isVertical ? 'led-vertical-segment' : 'led-segment';
+                container.appendChild(div);
+            }
+        }
+
+        createLedSegments(ledBladeContainer, false);
+        createLedSegments(vLedContainer, true);
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AudioContext();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function playTargetBeep(frequency, duration) {
+            try {
+                initAudio();
+                if (!audioCtx || audioCtx.state === 'suspended') return;
+                
+                let oscillator = audioCtx.createOscillator();
+                let gainNode = audioCtx.createGain();
+
+                oscillator.type = 'sine';
+                oscillator.frequency.setValueAtTime(frequency, audioCtx.currentTime); 
+                
+                gainNode.gain.setValueAtTime(0.15, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+
+                oscillator.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+
+                oscillator.start();
+                oscillator.stop(audioCtx.currentTime + duration);
+            } catch (e) {
+                console.log("Erro de áudio:", e);
+            }
+        }
+
+        function degreesToPercentage(degrees) {
+            let percentage = Math.tan(degrees * Math.PI / 180) * 100;
+            return Math.round(percentage); 
+        }
+
+        function percentageToDegrees(percentage) {
+            return Math.atan(percentage / 100) * (180 / Math.PI);
+        }
+
+        function formatLateralGauge(currentPercent, targetPercent, sideLabel) {
+            let displayPercent = Math.abs(currentPercent);
+            if (currentPercent === targetPercent) {
+                return `<span style="font-size:0.55rem; color:#aaa; display:block; font-family:sans-serif; font-weight:normal;">${sideLabel}</span><div>${displayPercent}%</div><span style="font-size:0.75rem; color:var(--led-green); display:block;">OK</span>`;
+            } else if (currentPercent > targetPercent) {
+                return `<span style="font-size:0.55rem; color:#aaa; display:block; font-family:sans-serif; font-weight:normal;">${sideLabel}</span><div>${displayPercent}%</div><span style="font-size:0.75rem; color:#ffa500; display:block;">▲</span>`;
+            } else {
+                return `<span style="font-size:0.55rem; color:#aaa; display:block; font-family:sans-serif; font-weight:normal;">${sideLabel}</span><div>${displayPercent}%</div><span style="font-size:0.75rem; color:#ffa500; display:block;">▼</span>`;
+            }
+        }
+
+        function updateVerticalRampLedBar(containerElem, percentPitch, targetPitch) {
+            let leds = containerElem.children;
+            for (let i = 0; i < TOTAL_LEDS; i++) {
+                leds[i].style.backgroundColor = 'var(--led-off)';
+                leds[i].style.boxShadow = 'none';
+            }
+
+            let diff = percentPitch - targetPitch;
+
+            if (diff === 0) {
+                for (let m = CENTER_INDEX - 1; m <= CENTER_INDEX + 1; m++) {
+                    leds[m].style.backgroundColor = 'var(--led-green)';
+                    leds[m].style.boxShadow = '0 0 6px var(--led-green)';
+                }
+                return;
+            }
+
+            // Mapeamento proporcional refinado para 51 posições
+            let steps = Math.min(Math.abs(diff) * 2, CENTER_INDEX);
+            
+            let ledColor = 'var(--led-orange)';
+            if (Math.abs(diff) > 4 && Math.abs(diff) <= 8) {
+                ledColor = '#9b59b6'; 
+            } else if (Math.abs(diff) > 8) {
+                ledColor = 'var(--led-red)'; 
+            }
+
+            if (diff > 0) {
+                for (let i = 1; i <= steps; i++) {
+                    let idx = CENTER_INDEX - i;
+                    if (idx >= 0) {
+                        leds[idx].style.backgroundColor = ledColor;
+                        leds[idx].style.boxShadow = `0 0 4px ${ledColor}`;
+                    }
+                }
+            } else {
+                for (let i = 1; i <= steps; i++) {
+                    let idx = CENTER_INDEX + i;
+                    if (idx < TOTAL_LEDS) {
+                        leds[idx].style.backgroundColor = ledColor;
+                        leds[idx].style.boxShadow = `0 0 4px ${ledColor}`;
+                    }
+                }
+            }
+        }
+
+        function updateBladeLedBar(containerElem, percentLeft, targetLeft) {
+            let leds = containerElem.children;
+            for (let i = 0; i < TOTAL_LEDS; i++) {
+                leds[i].style.backgroundColor = 'var(--led-off)';
+                leds[i].style.boxShadow = 'none';
+            }
+
+            let diff = percentLeft - targetLeft;
+            if (diff === 0) {
+                for (let m = CENTER_INDEX - 1; m <= CENTER_INDEX + 1; m++) {
+                    leds[m].style.backgroundColor = 'var(--led-green)';
+                    leds[m].style.boxShadow = '0 0 6px var(--led-green)';
+                }
+                return;
+            }
+
+            let steps = Math.min(Math.abs(diff) * 2, CENTER_INDEX);
+            if (diff > 0) {
+                for (let i = 1; i <= steps; i++) {
+                    let idx = CENTER_INDEX + i;
+                    if (idx < TOTAL_LEDS) {
+                        leds[idx].style.backgroundColor = 'var(--led-orange)';
+                        leds[idx].style.boxShadow = '0 0 4px var(--led-orange)';
+                    }
+                }
+            } else {
+                for (let i = 1; i <= steps; i++) {
+                    let idx = CENTER_INDEX - i;
+                    if (idx >= 0) {
+                        leds[idx].style.backgroundColor = 'var(--led-orange)';
+                        leds[idx].style.boxShadow = '0 0 4px var(--led-orange)';
+                    }
+                }
+            }
+        }
+
+        function renderLoop() {
+            targetRoll = lateralEnabled ? (rawRoll - offsetRoll) : 0;
+            targetPitch = rampaEnabled ? (rawPitch - offsetPitch) : 0;
+
+            smoothedRoll += (targetRoll - smoothedRoll) * LATERAL_FILTER;
+            smoothedPitch += (targetPitch - smoothedPitch) * PITCH_FILTER;
+
+            if (Math.abs(smoothedRoll) < 0.05) smoothedRoll = 0;
+            if (Math.abs(smoothedPitch) < 0.05) smoothedPitch = 0;
+
+            let percentLeft = degreesToPercentage(smoothedRoll);
+            let percentRight = -percentLeft; 
+            let percentPitch = degreesToPercentage(smoothedPitch);
+
+            let leftOk = true;
+            let rightOk = true;
+            let pitchOk = true;
+
+            if (lateralEnabled) {
+                cardBladeUnified.classList.remove('disabled');
+                targetTagLeft.style.display = 'block';
+                targetTagRight.style.display = 'block';
+                ledBladeContainer.style.opacity = '1';
+
+                boxLeft.innerHTML = formatLateralGauge(percentLeft, targetLeftPercentage, "ESQ (LE)");
+                boxRight.innerHTML = formatLateralGauge(percentRight, targetRightPercentage, "DIR (LD)");
+                
+                leftOk = (percentLeft === targetLeftPercentage);
+                rightOk = (percentRight === targetRightPercentage);
+
+                boxLeft.style.color = leftOk ? '#00ff00' : 'var(--cat-text)';
+                boxRight.style.color = rightOk ? '#00ff00' : 'var(--cat-text)';
+
+                updateBladeLedBar(ledBladeContainer, percentLeft, targetLeftPercentage);
+            } else {
+                cardBladeUnified.classList.add('disabled');
+                targetTagLeft.style.display = 'none';
+                targetTagRight.style.display = 'none';
+                ledBladeContainer.style.opacity = '0.1';
+                boxLeft.innerHTML = `<span style="color:var(--disabled-gray); font-size:1.1rem;">OFF</span>`;
+                boxRight.innerHTML = `<span style="color:var(--disabled-gray); font-size:1.1rem;">OFF</span>`;
+            }
+
+            let machineTranslateY = 0;
+
+            if (rampaEnabled) {
+                cardPitch.classList.remove('disabled');
+                panelVisual.classList.remove('disabled-layer');
+                targetTagPitch.style.display = 'block';
+                groundLine.style.opacity = '1';
+
+                let absPitchDisplay = Math.abs(percentPitch);
+                pitchOk = (percentPitch === targetPitchPercentage);
+
+                if (pitchOk) {
+                    boxPitch.innerHTML = `${absPitchDisplay}% <span style="color:var(--led-green); font-size:1.1rem;">OK</span>`;
+                    groundLine.style.background = 'var(--led-green)'; 
+                    boxPitch.style.color = '#00ff00';
+                    machineSvgElement.style.fill = 'var(--led-green)';
+                } else {
+                    machineSvgElement.style.fill = 'var(--cat-yellow)';
+
+                    if (percentPitch > targetPitchPercentage) {
+                        boxPitch.innerHTML = `${absPitchDisplay}% <span style="color:var(--led-blue); font-size:1.1rem;">▲</span>`;
+                        groundLine.style.background = 'var(--led-blue)';
+                        boxPitch.style.color = 'var(--led-blue)';
+                    } else {
+                        boxPitch.innerHTML = `${absPitchDisplay}% <span style="color:var(--led-red); font-size:1.1rem;">▼</span>`;
+                        groundLine.style.background = 'var(--led-red)';
+                        boxPitch.style.color = 'var(--led-red)';
+                    }
+                }
+                
+                updateVerticalRampLedBar(vLedContainer, percentPitch, targetPitchPercentage);
+                
+                machineTranslateY = (smoothedPitch - targetPitchDegrees) * -2.8;
+            } else {
+                cardPitch.classList.add('disabled');
+                panelVisual.classList.add('disabled-layer');
+                targetTagPitch.style.display = 'none';
+                groundLine.style.opacity = '0';
+                boxPitch.innerHTML = `<span style="color:var(--disabled-gray); font-size:1.1rem;">OFF</span>`;
+                machineSvgElement.style.fill = 'var(--cat-yellow)';
+                
+                for (let i = 0; i < TOTAL_LEDS; i++) {
+                    vLedContainer.children[i].style.backgroundColor = 'var(--led-off)';
+                    vLedContainer.children[i].style.boxShadow = 'none';
+                }
+            }
+
+            if (lateralEnabled) {
+                if (leftOk && !hasPlayedBeepLeft) { playTargetBeep(1400, 0.08); hasPlayedBeepLeft = true; }
+                if (!leftOk) hasPlayedBeepLeft = false;
+
+                if (rightOk && !hasPlayedBeepRight) { playTargetBeep(1400, 0.08); hasPlayedBeepRight = true; }
+                if (!rightOk) hasPlayedBeepRight = false;
+            }
+
+            if (leftOk && rightOk && pitchOk) {
+                if (lateralEnabled || rampaEnabled) {
+                    if (!hasPlayedBeepAllLevel) {
+                        playTargetBeep(1000, 0.15);
+                        hasPlayedBeepAllLevel = true;
+                    }
+                }
+            } else {
+                hasPlayedBeepAllLevel = false;
+            }
+
+            let rotateDeg = lateralEnabled ? smoothedRoll : 0;
+            machine.style.transform = `translateY(${machineTranslateY}px) rotate(${rotateDeg}deg)`;
+
+            requestAnimationFrame(renderLoop);
+        }
+
+        cardBladeUnified.addEventListener('click', (e) => {
+            if (e.target.closest('.btn-action')) return;
+            initAudio(); 
+            lateralEnabled = !lateralEnabled; 
+        });
+        cardPitch.addEventListener('click', () => { initAudio(); rampaEnabled = !rampaEnabled; });
+
+        btnSetTargetLeft.addEventListener('click', () => {
+            initAudio();
+            if(!lateralEnabled) return alert("Ative a inclinação lateral primeiro!");
+            let userInput = prompt("ALVO CANTO ESQUERDO (LE):\nMeta %:", targetLeftPercentage);
+            if (userInput !== null) {
+                let parsed = parseInt(userInput);
+                if (!isNaN(parsed)) {
+                    targetLeftPercentage = parsed;
+                    targetTagLeft.innerText = `Alvo: ${targetLeftPercentage}%`;
+                }
+            }
+        });
+
+        btnSetTargetRight.addEventListener('click', () => {
+            initAudio();
+            if(!lateralEnabled) return alert("Ative a inclinação lateral primeiro!");
+            let userInput = prompt("ALVO CANTO DIREITO (LD):\nMeta %:", targetRightPercentage);
+            if (userInput !== null) {
+                let parsed = parseInt(userInput);
+                if (!isNaN(parsed)) {
+                    targetRightPercentage = parsed;
+                    targetTagRight.innerText = `Alvo: ${targetRightPercentage}%`;
+                }
+            }
+        });
+
+        btnSetTargetPitch.addEventListener('click', () => {
+            initAudio();
+            if(!rampaEnabled) return alert("Ative a rampa central primeiro!");
+            let userInput = prompt("RAMPA CENTRAL:\n(+) Subida | (-) Descida\nValor %:", targetPitchPercentage);
+            if (userInput !== null) {
+                let parsed = parseInt(userInput);
+                if (!isNaN(parsed)) {
+                    targetPitchPercentage = parsed;
+                    targetPitchDegrees = percentageToDegrees(targetPitchPercentage);
+                    targetTagPitch.innerText = targetPitchPercentage === 0 ? "Alvo: 0% Nivelado" : `Alvo: ${targetPitchPercentage}%`;
+                }
+            }
+        });
+
+        btnCalibrate.addEventListener('click', () => {
+            initAudio();
+            if(lateralEnabled) offsetRoll = rawRoll;
+            if(rampaEnabled) offsetPitch = rawPitch;
+            alert("Nível zero atualizado!");
+        });
+
+        btnReset.addEventListener('click', () => {
+            initAudio();
+            offsetRoll = 0; offsetPitch = 0;
+            targetPitchPercentage = 0; targetPitchDegrees = 0;
+            targetLeftPercentage = 0; targetRightPercentage = 0;
+            targetTagPitch.innerText = `Alvo: 0% Nivelado`;
+            targetTagLeft.innerText = `Alvo: 0%`;
+            targetTagRight.innerText = `Alvo: 0%`;
+            lateralEnabled = true; rampaEnabled = true;
+            hasPlayedBeepLeft = false; hasPlayedBeepRight = false; hasPlayedBeepAllLevel = false;
+            machineSvgElement.style.fill = 'var(--cat-yellow)';
+            alert("Resetado.");
+        });
+
+        if (window.DeviceOrientationEvent) {
+            if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+                permitBtn.style.display = 'block';
+                permitBtn.addEventListener('click', () => {
+                    initAudio();
+                    DeviceOrientationEvent.requestPermission()
+                        .then(permissionState => {
+                            if (permissionState === 'granted') {
+                                window.addEventListener('deviceorientation', handleOrientation);
+                                permitBtn.style.display = 'none';
+                                requestAnimationFrame(renderLoop);
+                            }
+                        }).catch(console.error);
+                });
+            } else {
+                window.addEventListener('deviceorientation', handleOrientation);
+                requestAnimationFrame(renderLoop);
+            }
+        } else {
+            alert("Sem suporte a giroscópio.");
+            requestAnimationFrame(renderLoop);
+        }
+
+        function handleOrientation(event) {
+            let roll = event.gamma;   
+            let pitch = event.beta;   
+
+            if (roll !== null && pitch !== null) {
+                if (window.innerHeight < window.innerWidth) {
+                    let temp = roll;
+                    roll = pitch;
+                    pitch = -temp;
+                }
+                rawRoll = Number(roll.toFixed(1));
+                rawPitch = Number(pitch.toFixed(1));
+            }
+        }
+    </script>
+</body>
+</html>
